@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jumper Game — 5-Level Platformer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #111;
+    color: #fff;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    touch-action: none;
+  }
+
+  #game-container {
+    position: relative;
+    box-shadow: 0 0 40px rgba(0,0,0,0.8);
+    border: 4px solid #222;
+    background: #87CEEB;
+  }
+
+  canvas {
+    display: block;
+    background: #87CEEB;
+  }
+
+  /* UI overlay */
+  #ui {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .hud-top {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 700;
+    font-size: 18px;
+    text-shadow: 2px 2px 0 #000;
+    letter-spacing: 1px;
+  }
+
+  .hud-stat { background: rgba(0,0,0,0.5); padding: 6px 10px; border-radius: 6px; }
+
+  /* Modal screens */
+  #modal {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.75);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 10;
+  }
+
+  #modal.show { display: flex; }
+
+  #modal h1 {
+    font-size: 48px;
+    margin-bottom: 8px;
+    text-shadow: 3px 3px 0 #000;
+    letter-spacing: 2px;
+  }
+
+  #modal p { font-size: 20px; margin-bottom: 24px; text-shadow: 1px 1px 0 #000; }
+
+  #modal .stats {
+    margin-bottom: 28px;
+    font-size: 16px;
+    color: #ffd700;
+    text-shadow: 1px 1px 0 #000;
+  }
+
+  button {
+    padding: 10px 24px;
+    font-size: 18px;
+    font-weight: 700;
+    color: #fff;
+    background: #e52e2e;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    box-shadow: 3px 3px 0 #8b0000;
+    text-shadow: 1px 1px 0 #000;
+  }
+
+  button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #8b0000; }
+
+  .controls-hint {
+    position: absolute;
+    bottom: 8px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 13px;
+    color: #fff;
+    text-shadow: 1px 1px 0 #000;
+    pointer-events: none;
+    background: rgba(0,0,0,0.45);
+    padding: 4px 10px;
+    border-radius: 4px;
+  }
+
+  @media (max-width: 600px) {
+    #game-container { transform: scale(0.85); transform-origin: top center; }
+  }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <canvas id="gameCanvas" width="800" height="450"></canvas>
+
+  <div id="ui">
+    <div class="hud-top">
+      <div class="hud-stat" id="hud-score">COINS: 0</div>
+      <div class="hud-stat" id="hud-level">LEVEL: 1 / 5</div>
+      <div class="hud-stat" id="hud-lives">LIVES: 3</div>
+    </div>
+  </div>
+
+  <div id="modal">
+    <h1 id="modal-title">JUMPER GAME</h1>
+    <p id="modal-text">Five levels of platforming fun!</p>
+    <div class="stats" id="modal-stats"></div>
+    <button id="modal-btn">Start Game</button>
+  </div>
+
+  <div class="controls-hint">
+    Arrows / WASD to move &amp; jump &nbsp;•&nbsp; Jump on enemies to defeat them
+  </div>
+</div>
+
+<script>
+/* =========================
+   JUMPER GAME — 5 Level Platformer
+   ========================= */
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// --- Game state ---
+const GAME = {
+  WIDTH: 800,
+  HEIGHT: 450,
+  TILE: 40,
+  gravity: 0.8,
+  friction: 0.86,
+  airFriction: 0.96,
+  runAccel: 1.0,
+  maxRunSpeed: 5.5,
+  jumpForce: -13.5,
+  maxFallSpeed: 16
+};
+
+let state = {
+  currentLevel: 0,
+  lives: 3,
+  coins: 0,
+  score: 0,
+  playing: false,
+  gameOver: false,
+  levelComplete: false
+};
+
+// --- Input ---
+const keys = {};
+window.addEventListener('keydown', e => { keys[e.code] = true; });
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// --- Entities ---
+class Player {
+  constructor() {
+    this.reset();
+  }
+
+  reset() {
+    this.x = 60;
+    this.y = 300;
+    this.w = 30;
+    this.h = 38;
+    this.vx = 0;
+    this.vy = 0;
+    this.grounded = false;
+    this.dir = 1; // 1 right, -1 left
+    this.dead = false;
+    this.deathTimer = 0;
+    this.invuln = 0;
+  }
+
+  update(level) {
+    if (this.dead) {
+      this.deathTimer--;
+      if (this.deathTimer <= 0) {
+        // respawn at level start
+        this.reset();
+        this.x = level.startX;
+        this.y = level.startY;
+      }
+      return;
+    }
+
+    // Horizontal movement
+    const accel = this.grounded ? GAME.runAccel : GAME.runAccel * 0.6;
+    if (keys['ArrowLeft'] || keys['KeyA']) {
+      this.vx -= accel;
+      this.dir = -1;
+    }
+    if (keys['ArrowRight'] || keys['KeyD']) {
+      this.vx += accel;
+      this.dir = 1;
+    }
+
+    const friction = this.grounded ? GAME.friction : GAME.airFriction;
+    this.vx *= friction;
+
+    const maxSpd = this.grounded ? GAME.maxRunSpeed : GAME.maxRunSpeed * 0.9;
+    if (this.vx > maxSpd) this.vx = maxSpd;
+    if (this.vx < -maxSpd) this.vx = -maxSpd;
+
+    // Jump
+    if ((keys['ArrowUp'] || keys['KeyW'] || keys['Space']) && this.grounded) {
+      this.vy = GAME.jumpForce;
+      this.grounded = false;
+    }
+
+    // Gravity
+    this.vy += GAME.gravity;
+    if (this.vy > GAME.maxFallSpeed) this.vy = GAME.maxFallSpeed;
+
+    this.x += this.vx;
+    this.checkCollisionsX(level);
+    this.y += this.vy;
+    this.checkCollisionsY(level);
+
+    // Camera follow / bounds
+    if (this.x < 0) this.x = 0;
+    if (this.x + this.w > level.width) {
+      this.x = level.width - this.w;
+    }
+
+    // Fall off world
+    if (this.y > GAME.HEIGHT + 60) {
+      this.die();
+    }
+
+    // Invulnerability timer
+    if (this.invuln > 0) this.invuln--;
+  }
+
+  checkCollisionsX(level) {
+    const tiles = level.getTilesAround(this);
+    for (const t of tiles) {
+      if (this.intersects(t)) {
+        if (this.vx > 0) {
+          this.x = t.x - this.w;
+          this.vx = 0;
+        } else if (this.vx < 0) {
+          this.x = t.x + t.w;
+          this.vx = 0;
+        }
+      }
+    }
+  }
+
+  checkCollisionsY(level) {
+    this.grounded = false;
+    const tiles = level.getTilesAround(this);
+    for (const t of tiles) {
+      if (this.intersects(t)) {
+        if (this.vy > 0) {
+          this.y = t.y - this.h;
+          this.vy = 0;
+          this.grounded = true;
+        } else if (this.vy < 0) {
+          this.y = t.y + t.h;
+          this.vy = 0;
+        }
+      }
+    }
+  }
+
+  intersects(rect) {
+    return this.x < rect.x + rect.w &&
+           this.x + this.w > rect.x &&
+           this.y < rect.y + rect.h &&
+           this.y + this.h > rect.y;
+  }
+
+  die() {
+    if (this.invuln > 0 || this.dead) return;
+    this.dead = true;
+    this.deathTimer = 60;
+    state.lives--;
+    if (state.lives < 0) {
+      state.gameOver = true;
+      state.playing = false;
+    }
+  }
+
+  draw(camX) {
+    if (this.dead && this.deathTimer % 10 < 5) return; // blink while dying
+    if (this.invuln > 0 && this.invuln % 10 < 5) return;
+
+    const px = this.x - camX;
+    const py = this.y;
+
+    ctx.save();
+    ctx.translate(px + this.w / 2, py + this.h / 2);
+    if (this.dir < 0) ctx.scale(-1, 1);
+
+    // Body (overalls)
+    ctx.fillStyle = '#e52e2e';
+    ctx.fillRect(-this.w/2 + 3, -this.h/2 + 2, this.w - 6, this.h - 4);
+
+    // Shirt (blue)
+    ctx.fillStyle = '#2e5ee5';
+    ctx.fillRect(-this.w/2 + 5, -this.h/2 + 6, this.w - 10, 14);
+
+    // Arms
+    ctx.fillStyle = '#f5c277';
+    ctx.fillRect(-this.w/2 - 2, -this.h/2 + 8, 6, 14);
+    ctx.fillRect(this.w/2 - 4, -this.h/2 + 8, 6, 14);
+
+    // Legs
+    ctx.fillStyle = '#2e5ee5';
+    ctx.fillRect(-this.w/2 + 6, -this.h/2 + 16, this.w/2 - 9, this.h/2 - 4);
+    ctx.fillRect(this.w/2 - this.w/2 + 3, -this.h/2 + 16, this.w/2 - 9, this.h/2 - 4);
+
+    // Shoes
+    ctx.fillStyle = '#222';
+    ctx.fillRect(-this.w/2 + 6, -this.h/2 + 22, this.w/2 - 9, 5);
+    ctx.fillRect(this.w/2 - this.w/2 + 3, -this.h/2 + 22, this.w/2 - 9, 5);
+
+    // Eyes
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(this.dir > 0 ? 6 : -12, -8, 6, 6);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(this.dir > 0 ? 8 : -10, -6, 2, 2);
+
+    // Hat
+    ctx.fillStyle = '#e52e2e';
+    ctx.fillRect(-this.w/2 + 3, -this.h/2 + 1, this.w - 6, 6);
+    ctx.fillStyle = '#c41e1e';
+    ctx.fillRect(this.dir > 0 ? this.w/2 - 6 : -this.w/2 + 1, -this.h/2 + 1, 6, 6);
+
+    ctx.restore();
+  }
+}
+
+class Enemy {
+  constructor(x, y, w, h, range) {
+    this.x = x; this.y = y; this.w = w; this.h = h;
+    this.startX = x;
+    this.range = range;
+    this.vx = 1.5;
+    this.dir = 1;
+    this.dead = false;
+    this.deathTimer = 0;
+    this.type = 'goomba';
+  }
+
+  update(level) {
+    if (this.dead) {
+      this.deathTimer--;
+      return;
+    }
+    this.x += this.vx * this.dir;
+    if (this.x < this.startX || this.x > this.startX + this.range) {
+      this.dir *= -1;
+      this.x = Math.max(this.startX, Math.min(this.x, this.startX + this.range));
+    }
+  }
+
+  draw(camX) {
+    if (this.dead) return;
+    const px = this.x - camX;
+    const py = this.y;
+    ctx.fillStyle = '#6b2e2e';
+    ctx.fillRect(px + 2, py + 6, this.w - 4, this.h - 6); // body
+    ctx.fillStyle = '#3a1a1a';
+    ctx.fillRect(px, py, this.w, 6); // head
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(px + 5, py + 2, 4, 4);
+    ctx.fillRect(px + this.w - 9, py + 2, 4, 4);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(px + 6, py + 3, 2, 2);
+    ctx.fillRect(px + this.w - 8, py + 3, 2, 2);
+  }
+}
+
+class Coin {
+  constructor(x, y) {
+    this.x = x; this.y = y; this.w = 24; this.h = 24;
+    this.collected = false;
+    this.angle = 0;
+  }
+  update() {
+    if (!this.collected) this.angle += 0.1;
+  }
+  draw(camX) {
+    if (this.collected) return;
+    const px = this.x - camX;
+    const py = this.y + Math.sin(this.angle) * 4;
+    ctx.fillStyle = '#ffd700';
+    ctx.beginPath();
+    ctx.arc(px + this.w/2, py + this.h/2, this.w/2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#b8860b';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('$', px + this.w/2, py + this.h/2 + 5);
+  }
+}
+
+class Goal {
+  constructor(x, y, w, h) {
+    this.x = x; this.y = y; this.w = w; this.h = h;
+  }
+  draw(camX) {
+    const px = this.x - camX;
+    const py = this.y;
+    // Pole
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(px, py, 6, this.h);
+    // Flag
+    ctx.fillStyle = '#e52e2e';
+    ctx.fillRect(px + 6, py, this.w - 6, 40);
+    ctx.fillStyle = '#ffd700';
+    ctx.fillRect(px + 6, py + 10, this.w - 6, 4);
+    ctx.fillStyle = '#fff';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('GOAL', px + 14, py + 30);
+  }
+}
+
+// --- Levels ---
+function makeLevel(index) {
+  const L = {
+    index,
+    width: 0,
+    startX: 60,
+    startY: 300,
+    tiles: [],
+    enemies: [],
+    coins: [],
+    goal: null,
+    name: ''
+  };
+
+  const T = GAME.TILE;
+  const GW = GAME.WIDTH;
+  const GH = GAME.HEIGHT;
+
+  // Shared floor builder: tiles array of {x,y,w,h}
+  function addFloor(x, y, count) {
+    for (let i = 0; i < count; i++) {
+      L.tiles.push({ x: x + i * T, y: y, w: T, h: T });
+    }
+  }
+
+  function addPlatform(x, y, count) {
+    addFloor(x, y, count);
+  }
+
+  // ---- Level 1: Green Hill (tutorial) ----
+  if (index === 0) {
+    L.name = 'Green Hill';
+    L.width = 2400;
+    L.startX = 60; L.startY = 300;
+    addFloor(0, GH - T, 60); // long floor
+    // some platforms
+    addPlatform(200, 260, 3);
+    addPlatform(420, 200, 3);
+    addPlatform(700, 260, 4);
+    addPlatform(1000, 200, 3);
+    addPlatform(1300, 260, 3);
+    addPlatform(1600, 200, 4);
+    // enemies
+    L.enemies.push(new Enemy(500, GH - T - 32, 32, 32, 120));
+    L.enemies.push(new Enemy(900, GH - T - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(1400, GH - T - 32, 32, 32, 140));
+    // coins
+    for (let i = 0; i < 12; i++) L.coins.push(new Coin(240 + i * 180, 220));
+    // goal
+    L.goal = new Goal(2250, GH - T - 120, 44, 120);
+  }
+
+  // ---- Level 2: Sky Bridges ----
+  else if (index === 1) {
+    L.name = 'Sky Bridges';
+    L.width = 2600;
+    L.startX = 60; L.startY = 300;
+    addFloor(0, GH - T, 20);
+    addFloor(800, GH - T, 20);
+    addPlatform(250, 320, 3);
+    addPlatform(420, 240, 3);
+    addPlatform(600, 320, 4);
+    addPlatform(850, 260, 3);
+    addPlatform(1050, 320, 3);
+    addPlatform(1250, 220, 4);
+    addPlatform(1500, 300, 3);
+    addPlatform(1700, 220, 4);
+    addPlatform(1950, 300, 3);
+    addPlatform(2150, 200, 4);
+    L.enemies.push(new Enemy(300, GH - T - 32, 32, 32, 140));
+    L.enemies.push(new Enemy(650, 200 - 32, 32, 32, 120));
+    L.enemies.push(new Enemy(950, 260 - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(1300, 220 - 32, 32, 32, 140));
+    L.enemies.push(new Enemy(1750, 220 - 32, 32, 32, 100));
+    for (let i = 0; i < 14; i++) L.coins.push(new Coin(220 + i * 170, 180 + (i % 3) * 60));
+    L.goal = new Goal(2450, GH - T - 120, 44, 120);
+  }
+
+  // ---- Level 3: Cave Climb ----
+  else if (index === 2) {
+    L.name = 'Cave Climb';
+    L.width = 2400;
+    L.startX = 60; L.startY = 300;
+    addFloor(0, GH - T, 15);
+    addFloor(600, GH - T, 15);
+    addPlatform(180, 300, 3);
+    addPlatform(360, 220, 3);
+    addPlatform(540, 300, 3);
+    addPlatform(720, 240, 3);
+    addPlatform(900, 300, 3);
+    addPlatform(1080, 220, 3);
+    addPlatform(1260, 300, 3);
+    addPlatform(1440, 240, 3);
+    addPlatform(1620, 300, 3);
+    addPlatform(1800, 220, 4);
+    L.enemies.push(new Enemy(250, GH - T - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(620, GH - T - 32, 32, 32, 120));
+    L.enemies.push(new Enemy(760, 200 - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(1000, 220 - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(1300, GH - T - 32, 32, 32, 140));
+    L.enemies.push(new Enemy(1500, 200 - 32, 32, 32, 100));
+    for (let i = 0; i < 16; i++) L.coins.push(new Coin(200 + i * 135, 160 + (i % 4) * 60));
+    L.goal = new Goal(2220, GH - T - 120, 44, 120);
+  }
+
+  // ---- Level 4: Lava Leap ----
+  else if (index === 3) {
+    L.name = 'Lava Leap';
+    L.width = 2800;
+    L.startX = 60; L.startY = 300;
+    addFloor(0, GH - T, 10);
+    addFloor(400, GH - T, 10);
+    addFloor(800, GH - T, 10);
+    addPlatform(160, 320, 2);
+    addPlatform(240, 240, 2);
+    addPlatform(460, 300, 2);
+    addPlatform(560, 220, 2);
+    addPlatform(860, 300, 2);
+    addPlatform(960, 220, 2);
+    addPlatform(1080, 300, 2);
+    addPlatform(1200, 220, 3);
+    addPlatform(1360, 300, 2);
+    addPlatform(1480, 220, 2);
+    addPlatform(1640, 300, 2);
+    addPlatform(1760, 220, 3);
+    addPlatform(1920, 300, 2);
+    addPlatform(2040, 220, 2);
+    addPlatform(2200, 300, 2);
+    addPlatform(2320, 220, 3);
+    L.enemies.push(new Enemy(420, GH - T - 32, 32, 32, 80));
+    L.enemies.push(new Enemy(820, GH - T - 32, 32, 32, 80));
+    L.enemies.push(new Enemy(1220, 220 - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(1380, GH - T - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(1780, 220 - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(2100, GH - T - 32, 32, 32, 120));
+    L.enemies.push(new Enemy(2340, 220 - 32, 32, 32, 100));
+    for (let i = 0; i < 18; i++) L.coins.push(new Coin(180 + i * 145, 140 + (i % 5) * 50));
+    L.goal = new Goal(2640, GH - T - 120, 44, 120);
+  }
+
+  // ---- Level 5: Castle Climb (final) ----
+  else if (index === 4) {
+    L.name = 'Castle Climb';
+    L.width = 3000;
+    L.startX = 60; L.startY = 300;
+    addFloor(0, GH - T, 12);
+    addFloor(500, GH - T, 12);
+    addPlatform(160, 320, 2);
+    addPlatform(260, 240, 2);
+    addPlatform(560, 300, 2);
+    addPlatform(680, 220, 2);
+    addPlatform(840, 300, 2);
+    addPlatform(960, 180, 2);
+    addPlatform(1120, 300, 2);
+    addPlatform(1260, 200, 3);
+    addPlatform(1440, 300, 2);
+    addPlatform(1580, 180, 2);
+    addPlatform(1740, 300, 2);
+    addPlatform(1880, 200, 3);
+    addPlatform(2060, 300, 2);
+    addPlatform(2220, 180, 2);
+    addPlatform(2380, 300, 2);
+    addPlatform(2540, 200, 3);
+    addPlatform(2720, 300, 2);
+    addPlatform(2860, 220, 3);
+    L.enemies.push(new Enemy(180, GH - T - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(520, GH - T - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(700, 180 - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(900, GH - T - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(1080, 200 - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(1280, 300 - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(1460, 180 - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(1660, 300 - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(1900, 200 - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(2120, GH - T - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(2340, 180 - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(2560, 200 - 32, 32, 32, 100));
+    L.enemies.push(new Enemy(2740, GH - T - 32, 32, 32, 100));
+    for (let i = 0; i < 22; i++) L.coins.push(new Coin(150 + i * 128, 120 + (i % 6) * 45));
+    L.goal = new Goal(2880, GH - T - 120, 44, 120);
+  }
+
+  L.getTilesAround = function(entity) {
+    const res = [];
+    const left = Math.floor((entity.x - 40) / T);
+    const right = Math.floor((entity.x + entity.w + 40) / T);
+    const top = Math.floor((entity.y - 40) / T);
+    const bottom = Math.floor((entity.y + entity.h + 40) / T);
+    for (let ty = top; ty <= bottom; ty++) {
+      for (let tx = left; tx <= right; tx++) {
+        const t = { x: tx * T, y: ty * T, w: T, h: T };
+        if (L.tiles.some(t2 => t2.x === t.x && t2.y === t.y)) res.push(t);
+      }
+    }
+    return res;
+  };
+
+  return L;
+}
+
+const levels = [makeLevel(0), makeLevel(1), makeLevel(2), makeLevel(3), makeLevel(4)];
+let currentLevel = levels[0];
+const player = new Player();
+
+// --- Camera ---
+let camX = 0;
+
+// --- Audio (simple beep synth via AudioContext) ---
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+}
+function playTone(freq, duration, type = 'square', vol = 0.1) {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + duration);
+  o.connect(g);
+  g.connect(audioCtx.destination);
+  o.start(t);
+  o.stop(t + duration);
+}
+function sfxJump() { playTone(440, 0.1, 'square', 0.08); playTone(520, 0.05, 'square', 0.06); }
+function sfxCoin() { playTone(900, 0.07, 'sine', 0.1); playTone(1100, 0.05, 'sine', 0.08); }
+function sfxStomp() { playTone(150, 0.15, 'sawtooth', 0.12); playTone(220, 0.1, 'square', 0.08); }
+function sfxDie() { playTone(120, 0.4, 'sawtooth', 0.15); playTone(80, 0.4, 'square', 0.1); }
+function sfxLevel() { playTone(520, 0.12, 'square', 0.1); playTone(660, 0.12, 'square', 0.1); playTone(800, 0.2, 'square', 0.1); }
+function sfxGameOver() { playTone(200, 0.5, 'sawtooth', 0.15); playTone(150, 0.5, 'sawtooth', 0.15); playTone(100, 0.8, 'sawtooth', 0.15); }
+
+// --- Collision: player vs enemy ---
+function checkEnemyCollisions() {
+  for (const e of currentLevel.enemies) {
+    if (e.dead) continue;
+    if (player.intersects(e)) {
+      // stomp from above
+      if (player.vy > 0 && player.y + player.h <= e.y + 14) {
+        e.dead = true;
+        e.deathTimer = 20;
+        player.vy = GAME.jumpForce * 0.7;
+        state.score += 100;
+        sfxStomp();
+      } else {
+        playerHit();
+      }
+    }
+  }
+}
+
+function playerHit() {
+  player.die();
+  sfxDie();
+}
+
+// --- Collect coins ---
+function checkCoins() {
+  for (const c of currentLevel.coins) {
+    if (c.collected) continue;
+    if (player.intersects(c)) {
+      c.collected = true;
+      state.coins++;
+      state.score += 10;
+      sfxCoin();
+    }
+  }
+}
+
+// --- Goal check ---
+function checkGoal() {
+  if (currentLevel.goal && player.intersects(currentLevel.goal)) {
+    completeLevel();
+  }
+}
+
+function completeLevel() {
+  state.levelComplete = true;
+  state.playing = false;
+  sfxLevel();
+  showModal(`LEVEL ${currentLevel.index + 1} COMPLETE!`,
+    `Coins: ${state.coins}   Score: ${state.score}`,
+    currentLevel.index < levels.length - 1 ? 'Next Level' : 'You Win! Play Again?');
+}
+
+function startLevel(index) {
+  currentLevel = levels[index];
+  state.currentLevel = index;
+  state.levelComplete = false;
+  player.reset();
+  player.x = currentLevel.startX;
+  player.y = currentLevel.startY;
+  state.playing = true;
+  camX = 0;
+  hideModal();
+}
+
+// --- Modal ---
+const modal = document.getElementById('modal');
+const modalTitle = document.getElementById('modal-title');
+const modalText = document.getElementById('modal-text');
+const modalStats = document.getElementById('modal-stats');
+const modalBtn = document.getElementById('modal-btn');
+
+function showModal(title, text, btnLabel) {
+  modalTitle.textContent = title;
+  modalText.textContent = text;
+  modalStats.textContent = `Coins: ${state.coins}  •  Score: ${state.score}  •  Lives: ${state.lives}`;
+  modalBtn.textContent = btnLabel;
+  modal.classList.add('show');
+}
+function hideModal() { modal.classList.remove('show'); }
+
+modalBtn.addEventListener('click', () => {
+  ensureAudio();
+  if (state.gameOver) {
+    // restart whole game
+    state.lives = 3;
+    state.coins = 0;
+    state.score = 0;
+    state.gameOver = false;
+    startLevel(0);
+  } else if (state.levelComplete) {
+    const next = state.currentLevel + 1;
+    if (next < levels.length) startLevel(next);
+    else startLevel(0); // replay from start after win
+  } else {
+    startLevel(0);
+  }
+});
+
+// --- Main loop ---
+let lastTime = 0;
+function loop(t) {
+  if (!lastTime) lastTime = t;
+  const dt = (t - lastTime) / 16; // normalize to ~60fps
+  lastTime = t;
+
+  ctx.clearRect(0, 0, GAME.WIDTH, GAME.HEIGHT);
+
+  // Sky
+  ctx.fillStyle = '#87CEEB';
+  ctx.fillRect(0, 0, GAME.WIDTH, GAME.HEIGHT);
+  // distant hills
+  ctx.fillStyle = '#4caf50';
+  ctx.beginPath();
+  ctx.moveTo(-camX * 0.2, GAME.HEIGHT);
+  for (let i = 0; i <= GAME.WIDTH; i += 100) {
+    ctx.lineTo(i - (camX * 0.2) % 200, GAME.HEIGHT - 40 + Math.sin(i * 0.01) * 20);
+  }
+  ctx.lineTo(GAME.WIDTH, GAME.HEIGHT);
+  ctx.fill();
+
+  if (state.playing) {
+    // update
+    player.update(currentLevel);
+    for (const e of currentLevel.enemies) e.update(currentLevel);
+    for (const c of currentLevel.coins) c.update();
+
+    checkEnemyCollisions();
+    checkCoins();
+    checkGoal();
+
+    // camera
+    const targetCam = player.x - GAME.WIDTH / 3;
+    camX += (targetCam - camX) * 0.12;
+    if (camX < 0) camX = 0;
+    if (camX > currentLevel.width - GAME.WIDTH) camX = currentLevel.width - GAME.WIDTH;
+
+    // draw tiles
+    ctx.save();
+    ctx.translate(-camX, 0);
+    for (const t of currentLevel.tiles) {
+      ctx.fillStyle = '#5d4037';
+      ctx.fillRect(t.x, t.y, t.w, t.h);
+      ctx.strokeStyle = '#3e2723';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(t.x, t.y, t.w, t.h);
+      // grass top
+      ctx.fillStyle = '#2e7d32';
+      ctx.fillRect(t.x, t.y, t.w, 10);
+    }
+    // lava for level 4 (visual detail at bottom gaps)
+    if (currentLevel.index === 3) {
+      ctx.fillStyle = '#ff4500';
+      ctx.fillRect(0, GAME.HEIGHT, currentLevel.width, 40);
+    }
+    for (const e of currentLevel.enemies) e.draw(camX);
+    for (const c of currentLevel.coins) c.draw(camX);
+    if (currentLevel.goal) currentLevel.goal.draw(camX);
+    player.draw(camX);
+    ctx.restore();
+
+    // HUD handled by DOM
+    document.getElementById('hud-score').textContent = `COINS: ${state.coins}`;
+    document.getElementById('hud-level').textContent = `LEVEL: ${state.currentLevel + 1} / ${levels.length}`;
+    document.getElementById('hud-lives').textContent = `LIVES: ${state.lives}`;
+  }
+
+  // Draw goal pole visible beyond level width? no need.
+
+  if (state.gameOver) {
+    state.playing = false;
+    sfxGameOver();
+    showModal('GAME OVER', `Final Score: ${state.score}`, 'Play Again');
+    state.gameOver = false; // prevent repeat sfx
+  }
+
+  requestAnimationFrame(loop);
+}
+
+// Start
+showModal('JUMPER GAME', 'Five levels of platforming fun!\nCollect coins, stomp enemies, reach the flag!', 'Start Game');
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
