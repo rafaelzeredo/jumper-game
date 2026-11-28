@@ -631,20 +631,19 @@ function makeLevel(index) {
     L.goal = new Goal(2880, GH - T - 120, 44, 120);
   }
 
-  L.getTilesAround = function(entity) {
-    const res = [];
-    const left = Math.floor((entity.x - 40) / T);
-    const right = Math.floor((entity.x + entity.w + 40) / T);
-    const top = Math.floor((entity.y - 40) / T);
-    const bottom = Math.floor((entity.y + entity.h + 40) / T);
-    for (let ty = top; ty <= bottom; ty++) {
-      for (let tx = left; tx <= right; tx++) {
-        const t = { x: tx * T, y: ty * T, w: T, h: T };
-        if (L.tiles.some(t2 => t2.x === t.x && t2.y === t.y)) res.push(t);
+    L.getTilesAround = function(entity) {
+      const res = [];
+      const margin = T + 20;
+      for (const t of L.tiles) {
+        if (entity.x + entity.w + margin > t.x &&
+            entity.x - margin < t.x + t.w &&
+            entity.y + entity.h + margin > t.y &&
+            entity.y - margin < t.y + t.h) {
+          res.push(t);
+        }
       }
-    }
-    return res;
-  };
+      return res;
+    };
 
   return L;
 }
