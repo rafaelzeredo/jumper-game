@@ -22,9 +22,10 @@
 
   #game-container {
     position: relative;
-    box-shadow: 0 0 40px rgba(0,0,0,0.8);
-    border: 4px solid #222;
+    box-shadow: 0 0 60px rgba(0,0,0,0.9);
+    border: 6px solid #222;
     background: #87CEEB;
+    overflow: hidden;
   }
 
   canvas {
@@ -37,7 +38,7 @@
     position: absolute;
     top: 0; left: 0; right: 0; bottom: 0;
     pointer-events: none;
-    padding: 12px;
+    padding: 16px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -46,75 +47,94 @@
   .hud-top {
     display: flex;
     justify-content: space-between;
-    font-weight: 700;
-    font-size: 18px;
-    text-shadow: 2px 2px 0 #000;
+    font-weight: 800;
+    font-size: 20px;
+    text-shadow: 3px 3px 0 #000;
     letter-spacing: 1px;
   }
 
-  .hud-stat { background: rgba(0,0,0,0.5); padding: 6px 10px; border-radius: 6px; }
+  .hud-stat { background: rgba(0,0,0,0.55); padding: 8px 14px; border-radius: 8px; border: 2px solid rgba(255,255,255,0.3); }
 
   /* Modal screens */
   #modal {
     position: absolute;
     top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(0,0,0,0.75);
+    background: rgba(0,0,0,0.8);
     display: none;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     text-align: center;
-    z-index: 10;
+    z-index: 20;
   }
 
   #modal.show { display: flex; }
 
   #modal h1 {
-    font-size: 48px;
-    margin-bottom: 8px;
-    text-shadow: 3px 3px 0 #000;
-    letter-spacing: 2px;
+    font-size: 64px;
+    margin-bottom: 12px;
+    text-shadow: 4px 4px 0 #000;
+    letter-spacing: 3px;
+    color: #ffd700;
   }
 
-  #modal p { font-size: 20px; margin-bottom: 24px; text-shadow: 1px 1px 0 #000; }
+  #modal p { font-size: 24px; margin-bottom: 24px; text-shadow: 2px 2px 0 #000; color: #fff; }
 
   #modal .stats {
-    margin-bottom: 28px;
-    font-size: 16px;
+    margin-bottom: 32px;
+    font-size: 20px;
     color: #ffd700;
-    text-shadow: 1px 1px 0 #000;
+    text-shadow: 2px 2px 0 #000;
+    background: rgba(0,0,0,0.4);
+    padding: 12px 24px;
+    border-radius: 10px;
+    border: 2px solid rgba(255,215,0,0.3);
   }
 
   button {
-    padding: 10px 24px;
-    font-size: 18px;
-    font-weight: 700;
+    padding: 12px 32px;
+    font-size: 22px;
+    font-weight: 800;
     color: #fff;
-    background: #e52e2e;
-    border: none;
-    border-radius: 6px;
+    background: linear-gradient(180deg, #e52e2e, #c41e1e);
+    border: 4px solid #8b0000;
+    border-radius: 10px;
     cursor: pointer;
-    box-shadow: 3px 3px 0 #8b0000;
-    text-shadow: 1px 1px 0 #000;
+    box-shadow: 6px 6px 0 #000;
+    text-shadow: 2px 2px 0 #000;
+    transition: transform 0.1s;
   }
 
-  button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #8b0000; }
+  button:hover { background: linear-gradient(180deg, #ff4444, #e52e2e); transform: scale(1.05); }
+  button:active { transform: translate(3px, 3px); box-shadow: 3px 3px 0 #000; }
 
   .controls-hint {
     position: absolute;
-    bottom: 8px; left: 50%;
+    bottom: 12px; left: 50%;
     transform: translateX(-50%);
-    font-size: 13px;
+    font-size: 15px;
     color: #fff;
-    text-shadow: 1px 1px 0 #000;
+    text-shadow: 2px 2px 0 #000;
     pointer-events: none;
-    background: rgba(0,0,0,0.45);
-    padding: 4px 10px;
-    border-radius: 4px;
+    background: rgba(0,0,0,0.5);
+    padding: 6px 16px;
+    border-radius: 6px;
+    border: 2px solid rgba(255,255,255,0.3);
+  }
+
+  /* CRT scanline overlay for retro feel */
+  #scanlines {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.08) 50%);
+    background-size: 100% 4px;
+    pointer-events: none;
+    z-index: 15;
+    opacity: 0.3;
   }
 
   @media (max-width: 600px) {
-    #game-container { transform: scale(0.85); transform-origin: top center; }
+    #game-container { transform: scale(0.8); transform-origin: top center; }
   }
 </style>
 </head>
@@ -122,10 +142,11 @@
 
 <div id="game-container">
   <canvas id="gameCanvas" width="800" height="450"></canvas>
+  <div id="scanlines"></div>
 
   <div id="ui">
     <div class="hud-top">
-      <div class="hud-stat" id="hud-score">COINS: 0</div>
+      <div class="hud-stat" id="hud-coins">COINS: 0</div>
       <div class="hud-stat" id="hud-level">LEVEL: 1 / 5</div>
       <div class="hud-stat" id="hud-lives">LIVES: 3</div>
     </div>
@@ -145,26 +166,35 @@
 
 <script>
 /* =========================
-   JUMPER GAME — 5 Level Platformer
+   JUMPER GAME — Polished 5-Level Platformer
+   Features: coyote time, jump buffering, variable jump height,
+   asymmetric gravity, apex float, screen shake, particles, hit stop
    ========================= */
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
-// --- Game state ---
+// --- Game constants ---
 const GAME = {
   WIDTH: 800,
   HEIGHT: 450,
   TILE: 40,
-  gravity: 0.8,
-  friction: 0.86,
-  airFriction: 0.96,
-  runAccel: 1.0,
-  maxRunSpeed: 5.5,
-  jumpForce: -13.5,
-  maxFallSpeed: 16
+  gravity: 0.95,
+  fallGravity: 1.6,      // asymmetric gravity (fast fall)
+  apexGravity: 0.35,     // gravity near apex for float
+  friction: 0.88,
+  airFriction: 0.97,
+  runAccel: 1.1,
+  maxRunSpeed: 6,
+  jumpForce: -14.5,
+  minJumpVelocity: -5,   // variable jump height floor
+  maxFallSpeed: 18,
+  coyoteTime: 8,         // frames
+  jumpBufferTime: 8,     // frames
+  fastFallMult: 2.2      // holding down while falling
 };
 
+// --- Game state ---
 let state = {
   currentLevel: 0,
   lives: 3,
@@ -172,7 +202,12 @@ let state = {
   score: 0,
   playing: false,
   gameOver: false,
-  levelComplete: false
+  levelComplete: false,
+  shake: 0,
+  shakeIntensity: 0,
+  particles: [],
+  hitStop: 0,
+  invulnFlash: 0
 };
 
 // --- Input ---
@@ -180,31 +215,87 @@ const keys = {};
 window.addEventListener('keydown', e => { keys[e.code] = true; });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 
-// --- Entities ---
-class Player {
-  constructor() {
-    this.reset();
+// --- Utility ---
+function dist(x1, y1, x2, y2) { return Math.hypot(x2 - x1, y2 - y1); }
+
+// --- Particles (game juice) ---
+class Particle {
+  constructor(x, y, color, speed, life) {
+    this.x = x; this.y = y;
+    const angle = Math.random() * Math.PI * 2;
+    const sp = speed * (0.5 + Math.random());
+    this.vx = Math.cos(angle) * sp;
+    this.vy = Math.sin(angle) * sp;
+    this.color = color;
+    this.life = life;
+    this.maxLife = life;
+    this.size = 3 + Math.random() * 4;
   }
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+    this.vy += 0.4; // particle gravity
+    this.life--;
+    this.vx *= 0.96;
+    this.vy *= 0.96;
+    this.size *= 0.94;
+  }
+  draw(camX) {
+    const alpha = this.life / this.maxLife;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = this.color;
+    ctx.beginPath();
+    ctx.arc(this.x - camX, this.y, Math.max(0.5, this.size), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+}
+
+function spawnParticles(x, y, color, count, speed, life) {
+  for (let i = 0; i < count; i++) state.particles.push(new Particle(x, y, color, speed, life));
+}
+
+function spawnCoinParticles(x, y) {
+  spawnParticles(x, y, '#ffd700', 8, 3, 20);
+  spawnParticles(x, y, '#fff', 4, 4, 15);
+}
+
+function spawnStompParticles(x, y) {
+  spawnParticles(x, y, '#fff', 10, 4, 20);
+  spawnParticles(x, y, '#ffd700', 6, 5, 25);
+}
+
+function spawnDeathParticles(x, y) {
+  spawnParticles(x, y, '#e52e2e', 15, 5, 30);
+}
+
+// --- Entities ---
+
+class Player {
+  constructor() { this.reset(); }
 
   reset() {
     this.x = 60;
     this.y = 300;
-    this.w = 30;
-    this.h = 38;
+    this.w = 26;
+    this.h = 36;
     this.vx = 0;
     this.vy = 0;
     this.grounded = false;
-    this.dir = 1; // 1 right, -1 left
+    this.dir = 1;
     this.dead = false;
     this.deathTimer = 0;
     this.invuln = 0;
+    this.coyoteTimer = 0;
+    this.jumpBufferTimer = 0;
+    this.jumpPressed = false;
+    this.wasGrounded = false;
   }
 
   update(level) {
     if (this.dead) {
       this.deathTimer--;
       if (this.deathTimer <= 0) {
-        // respawn at level start
         this.reset();
         this.x = level.startX;
         this.y = level.startY;
@@ -212,8 +303,42 @@ class Player {
       return;
     }
 
+    // Jump buffering
+    if (keys['ArrowUp'] || keys['KeyW'] || keys['Space']) {
+      if (!this.jumpPressed) {
+        this.jumpPressed = true;
+        this.jumpBufferTimer = GAME.jumpBufferTime;
+      }
+    } else {
+      this.jumpPressed = false;
+      // Variable jump height: cut jump short on release
+      if (this.vy < GAME.minJumpVelocity) {
+        this.vy = GAME.minJumpVelocity;
+      }
+    }
+
+    // Coyote time
+    if (this.grounded) {
+      this.coyoteTimer = GAME.coyoteTime;
+      this.wasGrounded = true;
+    } else {
+      if (this.wasGrounded && this.coyoteTimer > 0) this.coyoteTimer--;
+      this.wasGrounded = false;
+    }
+
+    // Execute buffered jump on touchdown or during coyote time
+    if (this.jumpBufferTimer > 0 && (this.grounded || this.coyoteTimer > 0)) {
+      this.vy = GAME.jumpForce;
+      this.grounded = false;
+      this.coyoteTimer = 0;
+      this.jumpBufferTimer = 0;
+      sfxJump();
+      spawnParticles(this.x + this.w / 2, this.y + this.h, '#fff', 6, 3, 15);
+    }
+    if (this.jumpBufferTimer > 0) this.jumpBufferTimer--;
+
     // Horizontal movement
-    const accel = this.grounded ? GAME.runAccel : GAME.runAccel * 0.6;
+    const accel = this.grounded ? GAME.runAccel : GAME.runAccel * 0.65;
     if (keys['ArrowLeft'] || keys['KeyA']) {
       this.vx -= accel;
       this.dir = -1;
@@ -230,14 +355,13 @@ class Player {
     if (this.vx > maxSpd) this.vx = maxSpd;
     if (this.vx < -maxSpd) this.vx = -maxSpd;
 
-    // Jump
-    if ((keys['ArrowUp'] || keys['KeyW'] || keys['Space']) && this.grounded) {
-      this.vy = GAME.jumpForce;
-      this.grounded = false;
-    }
+    // Gravity: asymmetric + apex float + fast fall
+    let g = GAME.gravity;
+    if (this.vy < 0 && Math.abs(this.vy) < 2) g = GAME.apexGravity; // apex float
+    if (this.vy > 0) g = GAME.fallGravity; // fast fall
+    if (keys['ArrowDown'] || keys['KeyS']) g *= GAME.fastFallMult; // fast fall input
 
-    // Gravity
-    this.vy += GAME.gravity;
+    this.vy += g;
     if (this.vy > GAME.maxFallSpeed) this.vy = GAME.maxFallSpeed;
 
     this.x += this.vx;
@@ -245,19 +369,18 @@ class Player {
     this.y += this.vy;
     this.checkCollisionsY(level);
 
-    // Camera follow / bounds
+    // World bounds
     if (this.x < 0) this.x = 0;
-    if (this.x + this.w > level.width) {
-      this.x = level.width - this.w;
-    }
+    if (this.x + this.w > level.width) this.x = level.width - this.w;
 
     // Fall off world
-    if (this.y > GAME.HEIGHT + 60) {
+    if (this.y > GAME.HEIGHT + 80) {
       this.die();
     }
 
-    // Invulnerability timer
+    // Invulnerability / coyote / buffer timers
     if (this.invuln > 0) this.invuln--;
+    if (this.coyoteTimer > 0) this.coyoteTimer--;
   }
 
   checkCollisionsX(level) {
@@ -302,8 +425,12 @@ class Player {
   die() {
     if (this.invuln > 0 || this.dead) return;
     this.dead = true;
-    this.deathTimer = 60;
+    this.deathTimer = 50;
     state.lives--;
+    state.shake = 12;
+    state.shakeIntensity = 8;
+    spawnDeathParticles(this.x + this.w / 2, this.y + this.h / 2);
+    sfxDie();
     if (state.lives < 0) {
       state.gameOver = true;
       state.playing = false;
@@ -311,38 +438,55 @@ class Player {
   }
 
   draw(camX) {
-    if (this.dead && this.deathTimer % 10 < 5) return; // blink while dying
-    if (this.invuln > 0 && this.invuln % 10 < 5) return;
+    if (this.dead && this.deathTimer % 6 < 3) return;
+    if (this.invuln > 0 && this.invuln % 6 < 3) return;
 
     const px = this.x - camX;
     const py = this.y;
 
+    // Squash/stretch based on velocity
+    let squashX = 1, squashY = 1;
+    if (this.grounded && Math.abs(this.vx) > 2) {
+      squashX = 1 + Math.min(0.15, Math.abs(this.vx) * 0.015);
+      squashY = 1 - Math.min(0.1, Math.abs(this.vx) * 0.01);
+    } else if (!this.grounded && this.vy < -5) {
+      squashX = 0.9; squashY = 1.15;
+    } else if (!this.grounded && this.vy > 5) {
+      squashX = 1.05; squashY = 0.9;
+    }
+
     ctx.save();
     ctx.translate(px + this.w / 2, py + this.h / 2);
     if (this.dir < 0) ctx.scale(-1, 1);
+    ctx.scale(squashX, squashY);
 
-    // Body (overalls)
+    // Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(-this.w/2 + 4, this.h/2 - 2, this.w - 8, 3);
+
+    // Body
     ctx.fillStyle = '#e52e2e';
     ctx.fillRect(-this.w/2 + 3, -this.h/2 + 2, this.w - 6, this.h - 4);
 
-    // Shirt (blue)
+    // Shirt
     ctx.fillStyle = '#2e5ee5';
     ctx.fillRect(-this.w/2 + 5, -this.h/2 + 6, this.w - 10, 14);
 
     // Arms
     ctx.fillStyle = '#f5c277';
-    ctx.fillRect(-this.w/2 - 2, -this.h/2 + 8, 6, 14);
-    ctx.fillRect(this.w/2 - 4, -this.h/2 + 8, 6, 14);
+    ctx.fillRect(-this.w/2 - 3, -this.h/2 + 8, 6, 14);
+    ctx.fillRect(this.w/2 - 3, -this.h/2 + 8, 6, 14);
 
     // Legs
     ctx.fillStyle = '#2e5ee5';
-    ctx.fillRect(-this.w/2 + 6, -this.h/2 + 16, this.w/2 - 9, this.h/2 - 4);
-    ctx.fillRect(this.w/2 - this.w/2 + 3, -this.h/2 + 16, this.w/2 - 9, this.h/2 - 4);
+    const legW = this.w/2 - 8;
+    ctx.fillRect(-this.w/2 + 6, -this.h/2 + 16, legW, this.h/2 - 4);
+    ctx.fillRect(this.w/2 - legW - 2, -this.h/2 + 16, legW, this.h/2 - 4);
 
     // Shoes
     ctx.fillStyle = '#222';
-    ctx.fillRect(-this.w/2 + 6, -this.h/2 + 22, this.w/2 - 9, 5);
-    ctx.fillRect(this.w/2 - this.w/2 + 3, -this.h/2 + 22, this.w/2 - 9, 5);
+    ctx.fillRect(-this.w/2 + 6, -this.h/2 + 22, legW, 5);
+    ctx.fillRect(this.w/2 - legW - 2, -this.h/2 + 22, legW, 5);
 
     // Eyes
     ctx.fillStyle = '#fff';
@@ -361,15 +505,15 @@ class Player {
 }
 
 class Enemy {
-  constructor(x, y, w, h, range) {
+  constructor(x, y, w, h, range, type = 'goomba') {
     this.x = x; this.y = y; this.w = w; this.h = h;
     this.startX = x;
     this.range = range;
-    this.vx = 1.5;
+    this.vx = 1.4;
     this.dir = 1;
     this.dead = false;
     this.deathTimer = 0;
-    this.type = 'goomba';
+    this.type = type;
   }
 
   update(level) {
@@ -388,35 +532,54 @@ class Enemy {
     if (this.dead) return;
     const px = this.x - camX;
     const py = this.y;
-    ctx.fillStyle = '#6b2e2e';
-    ctx.fillRect(px + 2, py + 6, this.w - 4, this.h - 6); // body
-    ctx.fillStyle = '#3a1a1a';
-    ctx.fillRect(px, py, this.w, 6); // head
+
+    ctx.save();
+    ctx.translate(px + this.w / 2, py + this.h / 2);
+
+    // Body
+    ctx.fillStyle = '#8b2e2e';
+    ctx.fillRect(-this.w/2 + 2, -this.h/2 + 4, this.w - 4, this.h - 8);
+    // Head
+    ctx.fillStyle = '#5a1a1a';
+    ctx.fillRect(-this.w/2, -this.h/2, this.w, 6);
+    // Eyes
     ctx.fillStyle = '#fff';
-    ctx.fillRect(px + 5, py + 2, 4, 4);
-    ctx.fillRect(px + this.w - 9, py + 2, 4, 4);
+    ctx.fillRect(-this.w/2 + 4, -this.h/2 + 1, 4, 4);
+    ctx.fillRect(this.w/2 - 8, -this.h/2 + 1, 4, 4);
     ctx.fillStyle = '#000';
-    ctx.fillRect(px + 6, py + 3, 2, 2);
-    ctx.fillRect(px + this.w - 8, py + 3, 2, 2);
+    ctx.fillRect(-this.w/2 + 5, -this.h/2 + 2, 2, 2);
+    ctx.fillRect(this.w/2 - 7, -this.h/2 + 2, 2, 2);
+    // Feet
+    ctx.fillStyle = '#3a1a1a';
+    ctx.fillRect(-this.w/2 + 2, -this.h/2 + this.h - 5, this.w - 4, 5);
+
+    ctx.restore();
   }
 }
 
 class Coin {
   constructor(x, y) {
-    this.x = x; this.y = y; this.w = 24; this.h = 24;
+    this.x = x; this.y = y; this.w = 20; this.h = 20;
     this.collected = false;
-    this.angle = 0;
+    this.angle = Math.random() * Math.PI * 2;
+    this.offsetY = 0;
   }
   update() {
-    if (!this.collected) this.angle += 0.1;
+    if (!this.collected) {
+      this.angle += 0.12;
+      this.offsetY = Math.sin(this.angle) * 3;
+    }
   }
   draw(camX) {
     if (this.collected) return;
     const px = this.x - camX;
-    const py = this.y + Math.sin(this.angle) * 4;
+    const py = this.y + this.offsetY;
+    ctx.save();
+    ctx.translate(px + this.w/2, py + this.h/2);
+    ctx.rotate(this.angle * 0.3);
     ctx.fillStyle = '#ffd700';
     ctx.beginPath();
-    ctx.arc(px + this.w/2, py + this.h/2, this.w/2, 0, Math.PI * 2);
+    ctx.arc(0, 0, this.w/2, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#b8860b';
     ctx.lineWidth = 3;
@@ -424,7 +587,9 @@ class Coin {
     ctx.fillStyle = '#fff';
     ctx.font = 'bold 14px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('$', px + this.w/2, py + this.h/2 + 5);
+    ctx.textBaseline = 'middle';
+    ctx.fillText('$', 0, 3);
+    ctx.restore();
   }
 }
 
@@ -435,21 +600,32 @@ class Goal {
   draw(camX) {
     const px = this.x - camX;
     const py = this.y;
+    const pulse = Math.sin(Date.now() * 0.005) * 4;
     // Pole
     ctx.fillStyle = '#fff';
-    ctx.fillRect(px, py, 6, this.h);
+    ctx.fillRect(px + 2, py, 6, this.h);
+    ctx.strokeStyle = '#ccc';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < this.h; i += 10) {
+      ctx.beginPath();
+      ctx.moveTo(px + 2, py + i);
+      ctx.lineTo(px + 8, py + i);
+      ctx.stroke();
+    }
     // Flag
     ctx.fillStyle = '#e52e2e';
-    ctx.fillRect(px + 6, py, this.w - 6, 40);
+    ctx.fillRect(px + 8, py + pulse, this.w - 8, 40);
     ctx.fillStyle = '#ffd700';
-    ctx.fillRect(px + 6, py + 10, this.w - 6, 4);
+    ctx.fillRect(px + 8, py + 10 + pulse, this.w - 8, 4);
     ctx.fillStyle = '#fff';
-    ctx.font = '14px sans-serif';
-    ctx.fillText('GOAL', px + 14, py + 30);
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('GOAL', px + this.w/2, py + 28 + pulse);
   }
 }
 
 // --- Levels ---
+
 function makeLevel(index) {
   const L = {
     index,
@@ -464,43 +640,31 @@ function makeLevel(index) {
   };
 
   const T = GAME.TILE;
-  const GW = GAME.WIDTH;
   const GH = GAME.HEIGHT;
 
-  // Shared floor builder: tiles array of {x,y,w,h}
   function addFloor(x, y, count) {
-    for (let i = 0; i < count; i++) {
-      L.tiles.push({ x: x + i * T, y: y, w: T, h: T });
-    }
+    for (let i = 0; i < count; i++) L.tiles.push({ x: x + i * T, y: y, w: T, h: T });
   }
+  function addPlatform(x, y, count) { addFloor(x, y, count); }
 
-  function addPlatform(x, y, count) {
-    addFloor(x, y, count);
-  }
-
-  // ---- Level 1: Green Hill (tutorial) ----
+  // ---- Level 1: Green Hill ----
   if (index === 0) {
     L.name = 'Green Hill';
     L.width = 2400;
     L.startX = 60; L.startY = 300;
-    addFloor(0, GH - T, 60); // long floor
-    // some platforms
+    addFloor(0, GH - T, 60);
     addPlatform(200, 260, 3);
     addPlatform(420, 200, 3);
     addPlatform(700, 260, 4);
     addPlatform(1000, 200, 3);
     addPlatform(1300, 260, 3);
     addPlatform(1600, 200, 4);
-    // enemies
     L.enemies.push(new Enemy(500, GH - T - 32, 32, 32, 120));
     L.enemies.push(new Enemy(900, GH - T - 32, 32, 32, 100));
     L.enemies.push(new Enemy(1400, GH - T - 32, 32, 32, 140));
-    // coins
     for (let i = 0; i < 12; i++) L.coins.push(new Coin(240 + i * 180, 220));
-    // goal
     L.goal = new Goal(2250, GH - T - 120, 44, 120);
   }
-
   // ---- Level 2: Sky Bridges ----
   else if (index === 1) {
     L.name = 'Sky Bridges';
@@ -526,7 +690,6 @@ function makeLevel(index) {
     for (let i = 0; i < 14; i++) L.coins.push(new Coin(220 + i * 170, 180 + (i % 3) * 60));
     L.goal = new Goal(2450, GH - T - 120, 44, 120);
   }
-
   // ---- Level 3: Cave Climb ----
   else if (index === 2) {
     L.name = 'Cave Climb';
@@ -553,7 +716,6 @@ function makeLevel(index) {
     for (let i = 0; i < 16; i++) L.coins.push(new Coin(200 + i * 135, 160 + (i % 4) * 60));
     L.goal = new Goal(2220, GH - T - 120, 44, 120);
   }
-
   // ---- Level 4: Lava Leap ----
   else if (index === 3) {
     L.name = 'Lava Leap';
@@ -588,8 +750,7 @@ function makeLevel(index) {
     for (let i = 0; i < 18; i++) L.coins.push(new Coin(180 + i * 145, 140 + (i % 5) * 50));
     L.goal = new Goal(2640, GH - T - 120, 44, 120);
   }
-
-  // ---- Level 5: Castle Climb (final) ----
+  // ---- Level 5: Castle Climb ----
   else if (index === 4) {
     L.name = 'Castle Climb';
     L.width = 3000;
@@ -631,19 +792,19 @@ function makeLevel(index) {
     L.goal = new Goal(2880, GH - T - 120, 44, 120);
   }
 
-    L.getTilesAround = function(entity) {
-      const res = [];
-      const margin = T + 20;
-      for (const t of L.tiles) {
-        if (entity.x + entity.w + margin > t.x &&
-            entity.x - margin < t.x + t.w &&
-            entity.y + entity.h + margin > t.y &&
-            entity.y - margin < t.y + t.h) {
-          res.push(t);
-        }
+  L.getTilesAround = function(entity) {
+    const res = [];
+    const margin = T + 20;
+    for (const t of L.tiles) {
+      if (entity.x + entity.w + margin > t.x &&
+          entity.x - margin < t.x + t.w &&
+          entity.y + entity.h + margin > t.y &&
+          entity.y - margin < t.y + t.h) {
+        res.push(t);
       }
-      return res;
-    };
+    }
+    return res;
+  };
 
   return L;
 }
@@ -655,7 +816,7 @@ const player = new Player();
 // --- Camera ---
 let camX = 0;
 
-// --- Audio (simple beep synth via AudioContext) ---
+// --- Audio ---
 let audioCtx = null;
 function ensureAudio() {
   if (!audioCtx) {
@@ -676,11 +837,11 @@ function playTone(freq, duration, type = 'square', vol = 0.1) {
   o.start(t);
   o.stop(t + duration);
 }
-function sfxJump() { playTone(440, 0.1, 'square', 0.08); playTone(520, 0.05, 'square', 0.06); }
-function sfxCoin() { playTone(900, 0.07, 'sine', 0.1); playTone(1100, 0.05, 'sine', 0.08); }
-function sfxStomp() { playTone(150, 0.15, 'sawtooth', 0.12); playTone(220, 0.1, 'square', 0.08); }
+function sfxJump() { playTone(440, 0.08, 'square', 0.08); playTone(550, 0.05, 'square', 0.06); }
+function sfxCoin() { playTone(900, 0.06, 'sine', 0.1); playTone(1100, 0.05, 'sine', 0.08); }
+function sfxStomp() { playTone(150, 0.12, 'sawtooth', 0.12); playTone(250, 0.08, 'square', 0.08); }
 function sfxDie() { playTone(120, 0.4, 'sawtooth', 0.15); playTone(80, 0.4, 'square', 0.1); }
-function sfxLevel() { playTone(520, 0.12, 'square', 0.1); playTone(660, 0.12, 'square', 0.1); playTone(800, 0.2, 'square', 0.1); }
+function sfxLevel() { playTone(520, 0.1, 'square', 0.1); playTone(660, 0.1, 'square', 0.1); playTone(800, 0.15, 'square', 0.1); }
 function sfxGameOver() { playTone(200, 0.5, 'sawtooth', 0.15); playTone(150, 0.5, 'sawtooth', 0.15); playTone(100, 0.8, 'sawtooth', 0.15); }
 
 // --- Collision: player vs enemy ---
@@ -688,13 +849,16 @@ function checkEnemyCollisions() {
   for (const e of currentLevel.enemies) {
     if (e.dead) continue;
     if (player.intersects(e)) {
-      // stomp from above
       if (player.vy > 0 && player.y + player.h <= e.y + 14) {
         e.dead = true;
         e.deathTimer = 20;
         player.vy = GAME.jumpForce * 0.7;
         state.score += 100;
+        state.shake = 8;
+        state.shakeIntensity = 5;
+        spawnStompParticles(e.x + e.w/2, e.y + e.h/2);
         sfxStomp();
+        player.jumpBufferTimer = 0; // prevent double jump buffer
       } else {
         playerHit();
       }
@@ -715,6 +879,7 @@ function checkCoins() {
       c.collected = true;
       state.coins++;
       state.score += 10;
+      spawnCoinParticles(c.x + c.w/2, c.y + c.h/2);
       sfxCoin();
     }
   }
@@ -730,6 +895,8 @@ function checkGoal() {
 function completeLevel() {
   state.levelComplete = true;
   state.playing = false;
+  state.shake = 10;
+  state.shakeIntensity = 6;
   sfxLevel();
   showModal(`LEVEL ${currentLevel.index + 1} COMPLETE!`,
     `Coins: ${state.coins}   Score: ${state.score}`,
@@ -767,7 +934,6 @@ function hideModal() { modal.classList.remove('show'); }
 modalBtn.addEventListener('click', () => {
   ensureAudio();
   if (state.gameOver) {
-    // restart whole game
     state.lives = 3;
     state.coins = 0;
     state.score = 0;
@@ -776,7 +942,7 @@ modalBtn.addEventListener('click', () => {
   } else if (state.levelComplete) {
     const next = state.currentLevel + 1;
     if (next < levels.length) startLevel(next);
-    else startLevel(0); // replay from start after win
+    else startLevel(0);
   } else {
     startLevel(0);
   }
@@ -786,15 +952,33 @@ modalBtn.addEventListener('click', () => {
 let lastTime = 0;
 function loop(t) {
   if (!lastTime) lastTime = t;
-  const dt = (t - lastTime) / 16; // normalize to ~60fps
+  const dt = (t - lastTime) / 16;
   lastTime = t;
 
+  // Hit stop (freeze game briefly on impact)
+  if (state.hitStop > 0) {
+    state.hitStop--;
+    requestAnimationFrame(loop);
+    return;
+  }
+
   ctx.clearRect(0, 0, GAME.WIDTH, GAME.HEIGHT);
+
+  // Screen shake
+  let shakeX = 0, shakeY = 0;
+  if (state.shake > 0) {
+    shakeX = (Math.random() - 0.5) * state.shakeIntensity;
+    shakeY = (Math.random() - 0.5) * state.shakeIntensity;
+    state.shake--;
+  }
+
+  ctx.save();
+  ctx.translate(shakeX, shakeY);
 
   // Sky
   ctx.fillStyle = '#87CEEB';
   ctx.fillRect(0, 0, GAME.WIDTH, GAME.HEIGHT);
-  // distant hills
+  // Distant hills
   ctx.fillStyle = '#4caf50';
   ctx.beginPath();
   ctx.moveTo(-camX * 0.2, GAME.HEIGHT);
@@ -832,11 +1016,25 @@ function loop(t) {
       // grass top
       ctx.fillStyle = '#2e7d32';
       ctx.fillRect(t.x, t.y, t.w, 10);
+      // grass detail lines
+      ctx.strokeStyle = '#1b5e20';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(t.x + 5, t.y + 10);
+      ctx.lineTo(t.x + 15, t.y + 2);
+      ctx.moveTo(t.x + 25, t.y + 10);
+      ctx.lineTo(t.x + 35, t.y + 2);
+      ctx.stroke();
     }
-    // lava for level 4 (visual detail at bottom gaps)
+    // lava for level 4
     if (currentLevel.index === 3) {
       ctx.fillStyle = '#ff4500';
       ctx.fillRect(0, GAME.HEIGHT, currentLevel.width, 40);
+      ctx.fillStyle = '#ff8c00';
+      for (let i = 0; i < currentLevel.width; i += 40) {
+        const h = 10 + Math.sin(Date.now() * 0.005 + i) * 5;
+        ctx.fillRect(i, GAME.HEIGHT - h, 40, h);
+      }
     }
     for (const e of currentLevel.enemies) e.draw(camX);
     for (const c of currentLevel.coins) c.draw(camX);
@@ -844,19 +1042,27 @@ function loop(t) {
     player.draw(camX);
     ctx.restore();
 
-    // HUD handled by DOM
-    document.getElementById('hud-score').textContent = `COINS: ${state.coins}`;
+    // HUD
+    document.getElementById('hud-coins').textContent = `COINS: ${state.coins}`;
     document.getElementById('hud-level').textContent = `LEVEL: ${state.currentLevel + 1} / ${levels.length}`;
     document.getElementById('hud-lives').textContent = `LIVES: ${state.lives}`;
   }
 
-  // Draw goal pole visible beyond level width? no need.
+  // update & draw particles
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const p = state.particles[i];
+    p.update();
+    p.draw(camX);
+    if (p.life <= 0) state.particles.splice(i, 1);
+  }
+
+  ctx.restore();
 
   if (state.gameOver) {
     state.playing = false;
     sfxGameOver();
     showModal('GAME OVER', `Final Score: ${state.score}`, 'Play Again');
-    state.gameOver = false; // prevent repeat sfx
+    state.gameOver = false;
   }
 
   requestAnimationFrame(loop);
