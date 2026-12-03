@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jumper - 2D Platformer</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #5c94fc; overflow: hidden; font-family: 'Arial', sans-serif; }
+canvas { display: block; }
+#ui { position: absolute; top: 10px; left: 10px; color: white; font-size: 20px; text-shadow: 2px 2px 0 #000; z-index: 10; }
+#gameOver, #levelComplete, #startScreen { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.85); color: white; padding: 40px; border-radius: 15px; text-align: center; display: none; z-index: 20; }
+#startScreen { display: block; }
+h1 { font-size: 48px; margin-bottom: 20px; color: #ffcc00; text-shadow: 3px 3px 0 #c84c0c; }
+h2 { font-size: 32px; margin-bottom: 15px; }
+p { font-size: 18px; margin-bottom: 15px; }
+button { padding: 15px 40px; font-size: 22px; background: #e52521; color: white; border: none; border-radius: 8px; cursor: pointer; margin: 5px; }
+button:hover { background: #ff4444; }
+.controls { font-size: 14px; color: #aaa; margin-top: 15px; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+<div id="ui">
+<span id="score">Score: 0</span> | 
+<span id="lives">Lives: 3</span> | 
+<span id="level">Level: 1</span>
+</div>
+<div id="startScreen">
+<h1>🍄 JUMPER</h1>
+<p>A 2D Mario-Style Platformer</p>
+<button onclick="startGame()">▶ START GAME</button>
+<div class="controls">Arrow Keys / WASD to move &amp; jump</div>
+</div>
+<div id="gameOver">
+<h2>GAME OVER</h2>
+<p id="finalScore"></p>
+<button onclick="restartGame()">🔄 TRY AGAIN</button>
+</div>
+<div id="levelComplete">
+<h2>LEVEL COMPLETE!</h2>
+<p id="levelMsg"></p>
+<button onclick="nextLevel()">▶ NEXT LEVEL</button>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
