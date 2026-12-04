@@ -1,4 +1,4 @@
-// Level data for Jumper Dash.
+// Level data for Jumper Dash — single level with all required elements.
 // Each level: rows of equal-length strings. Tiles:
 //   '#' ground (solid)        '=' brick platform (solid)
 //   'o' coin                  'e' enemy (patroller)
@@ -6,7 +6,7 @@
 //   '^' spikes (deadly, non-solid)   ' ' air
 // The player start 'P' and goal 'G' are removed from the map when loaded.
 //
-// Design rules (each level verified start->goal with real keys):
+// Design rules (verified start->goal with real keys):
 //   * Row H-1 is fully solid '#' across the whole width — a continuous floor so
 //     the player can always walk left/right and never fall off the world.
 //   * Platforms ('=') sit above the floor; every gap between them is <= 3 tiles
@@ -26,7 +26,7 @@
   };
 
   const LEVELS = [
-    // ---- Level 1: Meadow — gentle introduction ----
+    // ---- Level 1: Meadow — complete single level with all required elements ----
     {
       theme: 'meadow',
       map: pad([
@@ -34,65 +34,11 @@
         '                             ',
         '                             ',
         '                             ',
-        '                             ',
-        '         o                  ',
-        '        ====                ',
-        '   o     G                  ',
-        '    ====   ====             ',
-        'P   ===   ===   ===         ',
-        '                            ',
-        '#############################',
-      ]),
-    },
-    // ---- Level 2: Dusk — wider gaps and a patroller ----
-    {
-      theme: 'dusk',
-      map: pad([
-        '                             ',
-        '                             ',
-        '                             ',
         '             o               ',
         '            ====             ',
-        '     o     G                 ',
+        '   o     G     ^             ',
         '    ====   ====              ',
-        'P   ====   ====   ====       ',
-        '   e   e         e           ',
-        '                             ',
-        '#############################',
-      ]),
-    },
-    // ---- Level 3: Cave — tighter platforming, more enemies ----
-    {
-      theme: 'cave',
-      map: pad([
-        '                             ',
-        '                             ',
-        '                             ',
-        '          o o                ',
-        '         ======              ',
-        '    o     G                  ',
-        '   ====   ====               ',
-        '    e     e                  ',
-        '   ====   ===   ===          ',
-        'P   ===   ===   ^    ===     ',
-        '                             ',
-        '#############################',
-      ]),
-    },
-    // ---- Level 4: Dusk finale — long, spikes above floor, enemies on platforms ----
-    {
-      theme: 'dusk',
-      map: pad([
-        '                             ',
-        '                             ',
-        '                             ',
-        '         o                   ',
-        '        ====                 ',
-        '    o     G                  ',
-        '   ====   ====               ',
-        '    e     e                  ',
-        '   ====   ^  ===   ^         ',
-        'P   ===   ===   ===   ===    ',
+        'P   ===   ===   e            ',
         '                             ',
         '#############################',
       ]),

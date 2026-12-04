@@ -41,31 +41,31 @@
   window.sound = sound;
 
   // ---- game state ----
-  const game = {
-    state: 'title',      // title | playing | paused | levelcomplete | gameover | won
-    level: 0,
-    levelCount: 4,
-    score: 0,
-    lives: 3,
-    coins: 0,
-    theme: 'meadow',
-    time: 0,
-    shake: 0,
-    particles: [],
-    levelTotal: 4,
-    get camera() { return { x: Math.round(PHYS.camX || 0), offY: Math.max(0, canvas.height - (PHYS.H || 0) * PHYS.TILE) }; },
-  };
+    const game = {
+      state: 'title',      // title | playing | paused | levelcomplete | gameover | won
+      level: 0,
+      levelCount: 1,
+      score: 0,
+      lives: 3,
+      coins: 0,
+      theme: 'meadow',
+      time: 0,
+      shake: 0,
+      particles: [],
+      levelTotal: 1,
+      get camera() { return { x: Math.round(PHYS.camX || 0), offY: Math.max(0, canvas.height - (PHYS.H || 0) * PHYS.TILE) }; },
+    };
 
   PHYS.camX = 0;
 
-  const setHud = () => {
-    const el = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
-    el('hud-level', game.level + 1);
-    el('hud-total', game.levelCount);
-    el('hud-coins', game.coins);
-    el('hud-score', game.score);
-    el('hud-lives', Math.max(0, game.lives));
-  };
+    const setHud = () => {
+      const el = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+      el('hud-level', game.level + 1);
+      el('hud-total', 1);
+      el('hud-coins', game.coins);
+      el('hud-score', game.score);
+      el('hud-lives', Math.max(0, game.lives));
+    };
 
   const modal = document.getElementById('modal');
   const modalTitle = document.getElementById('modal-title');
@@ -110,19 +110,11 @@
     hideModal();
   };
 
-  const nextLevel = () => {
-    if (game.level + 1 < game.levelCount) {
-      game.level++;
-      game.coins = 0;
-      loadLevel(game.level);
-      game.state = 'playing';
-      hideModal();
-    } else {
+    const nextLevel = () => {
       game.state = 'won';
-      showModal('YOU WIN!', `You cleared all ${game.levelCount} levels!`,
+      showModal('YOU WIN!', `Level complete!`,
         `Final score: ${game.score}`, 'Play Again', startGame);
-    }
-  };
+    };
 
   // Hurt the player: knockback + invulnerability. Respawn at level start with a life lost.
   const hurtPlayer = () => {
